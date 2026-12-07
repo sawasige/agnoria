@@ -2,10 +2,19 @@ import Foundation
 import Testing
 @testable import Agnoria
 
-/// Apple Intelligence が使える環境（Mac など）でだけ動く。シミュレータでは skip
+#if targetEnvironment(simulator)
+private let onSimulator = true
+#else
+private let onSimulator = false
+#endif
+
 @Suite("Foundation Models の類題")
 struct AIAssistTests {
-    @Test("類題は生成文の和訳を持ち、空欄を正解で埋めた英文を作れる")
+    /// 実際にモデルで生成する。Apple Intelligence が使える Mac で確かめる。
+    /// シミュレータは Mac のモデルを借りて「使える」と答えるが、起動して最初の生成が安全性の検査の段で
+    /// 失敗することがある（Simulator is not supported）ので飛ばす（SPEC-REVIEW T2）
+    @Test("類題は生成文の和訳を持ち、空欄を正解で埋めた英文を作れる",
+          .disabled(if: onSimulator, "シミュレータでは起動して最初の生成が失敗することがある"))
     @MainActor func practiceClozeHasTranslation() async throws {
         guard AIAssist.isAvailable else { return }   // 非対応環境では何もしない
         let w = WordSnapshot(id: "w-test", word: "invoice", pos: "名", meaning: "請求書",
