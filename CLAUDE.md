@@ -23,7 +23,7 @@ Agnoria（iOS / iPadOS / macOS の英語 4 択ドリル）で作業するとき�
 
 ## リリースと App Store Connect
 
-- ビルドと TestFlight は Xcode Cloud の「Default」ワークフローをユーザーが手動で開始する。こちらから起動しない。
+- ビルドと TestFlight は Xcode Cloud の「Default」ワークフローで行う。開始するのは、ユーザーに頼まれたときだけ（`bundle exec ruby fastlane/scripts/start_build.rb`）。頼まれていないのに起動しない（マージしただけでは開始しない）。
 - メタデータとスクリーンショットは `bundle exec fastlane ios upload_metadata`、審査提出は `fastlane ios submit_review build:N`。
 - App Store Connect の API キーはリポジトリに置かない。runrun-ios のキーをパスで参照する（Fastfile の `setup_api_key`）。中身を表示しない。
 - ストアの文章（説明文、プロモーション、キャプション、リリースノート）は商品説明の調子で書く。開発者の一人称（「〜作りました」）、仕様書の言葉（「必ず 4 択で正誤が出る」）、アプリ内の用語（帯、習得率）は使わない。書いたら必ずプレビューを見せ、ユーザーの OK を得てから App Store Connect に上げる。
