@@ -44,3 +44,23 @@ struct ReminderTests {
         #expect(Reminder.timeText(7 * 60 + 5) == "7:05")
     }
 }
+
+@Suite("通知のタップ")
+struct ReminderSchedulerTests {
+    /// 完了ハンドラがメインスレッド以外から呼ばれると、通知をタップしたときに UIKit が落ちる（1.7 までの不具合）
+    @Test("通知のタップの完了は、別スレッドから呼ばれてもメインスレッドで返す。リマインダーの通知だけ onOpen を呼ぶ")
+    @MainActor func didOpenCompletesOnMain() async {
+        let scheduler = ReminderScheduler()
+        var opened = 0
+        scheduler.onOpen = { opened += 1 }
+        for (id, expected) in [(Reminder.idPrefix + "2026-12-07", 1), ("other", 1)] {
+            let onMain = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+                DispatchQueue.global().async {
+                    scheduler.didOpen(identifier: id) { cont.resume(returning: Thread.isMainThread) }
+                }
+            }
+            #expect(onMain)
+            #expect(opened == expected)
+        }
+    }
+}
