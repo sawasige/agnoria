@@ -56,15 +56,25 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     // MARK: - UNUserNotificationCenterDelegate
+    // async 版ではなく完了ハンドラ版で実装する。async 版だと完了ハンドラがメインスレッド以外から呼ばれ、
+    // 通知をタップしたときに UIKit が「Call must be made on main thread」で落ちる（1.7 までの不具合）
 
     /// アプリを使っている最中は出さない（もう学習している）
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
-        async -> UNNotificationPresentationOptions {
-        []
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.notification.request.identifier.hasPrefix(Reminder.idPrefix) else { return }
-        await MainActor.run { onOpen?() }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        didOpen(identifier: response.notification.request.identifier, completion: completionHandler)
+    }
+
+    /// 通知のタップを受けたとき。リマインダーの通知なら onOpen を呼び、完了は必ずメインスレッドで返す（どのスレッドから呼ばれてもよい）
+    nonisolated func didOpen(identifier: String, completion: @escaping @Sendable () -> Void) {
+        Task { @MainActor in
+            if identifier.hasPrefix(Reminder.idPrefix) { onOpen?() }
+            completion()
+        }
     }
 }
