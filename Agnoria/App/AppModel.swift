@@ -455,13 +455,14 @@ final class AppModel {
         func day(_ ago: Int, hour: Int) -> Date {
             cal.date(byAdding: .hour, value: hour, to: cal.date(byAdding: .day, value: -ago, to: cal.startOfDay(for: now))!)!
         }
-        // 軸・帯ごとの (習得, 学習中, 苦手) の件数
+        // 軸・帯ごとの (習得, 学習中, 苦手) の件数。1 帯は単語 150 語・文法 75 問・応答問題 30 問
         let plan: [(DrillMode, Int, Int, Int, Int)] = [
-            (.word, 450, 88, 6, 4), (.word, 500, 38, 10, 6),
-            (.grammar, 450, 44, 3, 2), (.grammar, 500, 15, 6, 4),
+            (.word, 450, 132, 9, 6), (.word, 500, 57, 15, 9),
+            (.grammar, 450, 66, 4, 3), (.grammar, 500, 23, 9, 6),
             (.listening, 450, 17, 5, 3),
         ]
         var seeded: [String] = []
+        var masteredItems: [ItemProgress] = []
         for (mode, level, mastered, learning, struggling) in plan {
             let ids = catalog.items(mode).filter { $0.level == level }.map(\.id).shuffled(using: &rng)
             for (i, id) in ids.enumerated() {
@@ -469,8 +470,8 @@ final class AppModel {
                 if i < mastered {
                     p.recentResults = [true, true, true]
                     p.totalAnswered = Int.random(in: 3...6, using: &rng); p.totalCorrect = p.totalAnswered - Int.random(in: 0...1, using: &rng)
-                    let d = day(Int.random(in: 0...11, using: &rng), hour: 20)
-                    p.masteredAt = d; p.lastAnsweredAt = d
+                    p.lastAnsweredAt = day(Int.random(in: 0...11, using: &rng), hour: 20)
+                    masteredItems.append(p)
                 } else if i < mastered + learning {
                     p.recentResults = [true, false, true]
                     p.totalAnswered = 3; p.totalCorrect = 2; p.lastAnsweredAt = day(Int.random(in: 0...3, using: &rng), hour: 21)
@@ -486,6 +487,17 @@ final class AppModel {
         }
         // 12 日連続（1 日 1〜3 セット）。日別グラフの山に変化を付ける
         let setsPerDay = [2, 1, 2, 3, 1, 2, 2, 1, 3, 2, 1, 2]
+        // はじめて習得した日。この 12 日は 1 セットにつき 3 問ずつにして、「習得 +N」（今日・今週）が回答数と釣り合うようにする。
+        // 残りはそれより前に習得したことにする
+        var recentDays = setsPerDay.enumerated().flatMap { ago, sets in Array(repeating: ago, count: sets * 3) }
+        for p in masteredItems.shuffled(using: &rng) {
+            if recentDays.isEmpty {
+                p.masteredAt = day(Int.random(in: 13...45, using: &rng), hour: 20)
+            } else {
+                let d = day(recentDays.removeFirst(), hour: 7)
+                p.masteredAt = d; p.lastAnsweredAt = d
+            }
+        }
         for (ago, sets) in setsPerDay.enumerated() {
             for s in 0..<sets {
                 let finished = day(ago, hour: 7 + s * 6)
